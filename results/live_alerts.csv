@@ -1,0 +1,3 @@
+run_id,time_kyiv,market,alert_type,severity,details,operator_decision
+live-25,2026-11-27 02:10,BTC_USDT,thin_book,medium,"Weaker side has 74,083 USDT within 10 bps, 24h median 429,802",no_response
+live-25,2026-11-27 02:10,TRX_USDT,thin_book,medium,"Weaker side has 5,296 USDT within 10 bps, 24h median 21,257",no_response

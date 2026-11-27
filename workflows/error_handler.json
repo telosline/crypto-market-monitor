@@ -1,0 +1,94 @@
+{
+  "name": "Market Monitor Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6908a4ff-3df7-4936-804e-55e8b36f3b30",
+      "name": "On Workflow Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "chat",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "text",
+              "name": "text",
+              "type": "string",
+              "value": "=Workflow failed: {{ $json.workflow?.name ?? \"unknown\" }}\nNode: {{ $json.execution?.lastNodeExecuted ?? \"unknown\" }}\nError: {{ ($json.execution?.error?.message ?? $json.trigger?.error?.message ?? \"no message\").slice(0, 500).replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\") }}\nExecution: {{ $json.execution?.url ?? $json.execution?.id ?? \"n/a\" }}"
+            }
+          ]
+        }
+      },
+      "id": "48d40cf7-5632-4e4b-a2a6-9a4ad04b7cda",
+      "name": "Build Error Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "459bb61a-e820-4d26-965d-7d9590bdc47a",
+      "name": "Send Error Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "On Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Build Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Message": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodeGroups": []
+}

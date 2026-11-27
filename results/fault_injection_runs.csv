@@ -1,0 +1,21 @@
+run_id,version,injected,caught,missed,extra_alerts,alerts_with_explanation,assignment
+test-8,"early, empty history",6,5,WBT_USDT:thin_book,0,5,BTC_USDT=price_move ETH_USDT=volume_spike SOL_USDT=stale_data XRP_USDT=market_frozen TRX_USDT=wide_spread WBT_USDT=thin_book
+test-10,"early, volume test bug",6,5,WBT_USDT:volume_spike,0,5,BTC_USDT=stale_data ETH_USDT=market_frozen SOL_USDT=wide_spread XRP_USDT=thin_book TRX_USDT=price_move WBT_USDT=volume_spike
+test-74,one model call per run,6,6,,0,6,BTC_USDT=price_move ETH_USDT=volume_spike SOL_USDT=stale_data XRP_USDT=market_frozen TRX_USDT=wide_spread WBT_USDT=thin_book
+test-75,one model call per run,6,6,,0,0,BTC_USDT=volume_spike ETH_USDT=stale_data SOL_USDT=market_frozen XRP_USDT=wide_spread TRX_USDT=thin_book WBT_USDT=price_move
+test-76,one model call per run,6,6,,0,6,BTC_USDT=stale_data ETH_USDT=market_frozen SOL_USDT=wide_spread XRP_USDT=thin_book TRX_USDT=price_move WBT_USDT=volume_spike
+test-77,one model call per run,6,6,,0,0,BTC_USDT=market_frozen ETH_USDT=wide_spread SOL_USDT=thin_book XRP_USDT=price_move TRX_USDT=volume_spike WBT_USDT=stale_data
+test-78,one model call per run,6,6,,0,6,BTC_USDT=wide_spread ETH_USDT=thin_book SOL_USDT=price_move XRP_USDT=volume_spike TRX_USDT=stale_data WBT_USDT=market_frozen
+test-79,one model call per run,6,6,,0,6,BTC_USDT=thin_book ETH_USDT=price_move SOL_USDT=volume_spike XRP_USDT=stale_data TRX_USDT=market_frozen WBT_USDT=wide_spread
+test-81,one model call per run,6,6,,0,6,BTC_USDT=volume_spike ETH_USDT=stale_data SOL_USDT=market_frozen XRP_USDT=wide_spread TRX_USDT=thin_book WBT_USDT=price_move
+test-82,one model call per run,6,6,,0,0,BTC_USDT=stale_data ETH_USDT=market_frozen SOL_USDT=wide_spread XRP_USDT=thin_book TRX_USDT=price_move WBT_USDT=volume_spike
+test-83,one model call per run,6,6,,0,0,BTC_USDT=market_frozen ETH_USDT=wide_spread SOL_USDT=thin_book XRP_USDT=price_move TRX_USDT=volume_spike WBT_USDT=stale_data
+test-84,one model call per run,6,6,,0,6,BTC_USDT=wide_spread ETH_USDT=thin_book SOL_USDT=price_move XRP_USDT=volume_spike TRX_USDT=stale_data WBT_USDT=market_frozen
+test-85,one model call per run,6,6,,0,0,BTC_USDT=thin_book ETH_USDT=price_move SOL_USDT=volume_spike XRP_USDT=stale_data TRX_USDT=market_frozen WBT_USDT=wide_spread
+test-86,one model call per run,6,6,,0,6,BTC_USDT=price_move ETH_USDT=volume_spike SOL_USDT=stale_data XRP_USDT=market_frozen TRX_USDT=wide_spread WBT_USDT=thin_book
+test-87,one model call per alert,6,6,,0,6,BTC_USDT=volume_spike ETH_USDT=stale_data SOL_USDT=market_frozen XRP_USDT=wide_spread TRX_USDT=thin_book WBT_USDT=price_move
+test-88,one model call per alert,6,6,,0,5,BTC_USDT=stale_data ETH_USDT=market_frozen SOL_USDT=wide_spread XRP_USDT=thin_book TRX_USDT=price_move WBT_USDT=volume_spike
+test-89,one model call per alert,6,6,,0,6,BTC_USDT=market_frozen ETH_USDT=wide_spread SOL_USDT=thin_book XRP_USDT=price_move TRX_USDT=volume_spike WBT_USDT=stale_data
+test-90,one model call per alert,6,6,,0,6,BTC_USDT=wide_spread ETH_USDT=thin_book SOL_USDT=price_move XRP_USDT=volume_spike TRX_USDT=stale_data WBT_USDT=market_frozen
+test-91,one model call per alert,6,6,,0,6,BTC_USDT=thin_book ETH_USDT=price_move SOL_USDT=volume_spike XRP_USDT=stale_data TRX_USDT=market_frozen WBT_USDT=wide_spread
+test-92,one model call per alert,6,6,,0,6,BTC_USDT=price_move ETH_USDT=volume_spike SOL_USDT=stale_data XRP_USDT=market_frozen TRX_USDT=wide_spread WBT_USDT=thin_book

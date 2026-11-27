@@ -1,0 +1,351 @@
+{
+  "name": "Market Monitor Daily Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "0cbcf077-fd6a-4bda-a8da-11a81a720bfe",
+      "name": "Every Day 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "46463210-4a42-4c00-ae9e-8c219575ab20",
+      "name": "Send Report Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "chat",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "38ad681b-b85c-4d20-8835-570e17ab940b",
+      "name": "Report Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "market_snapshots",
+          "cachedResultName": "market_snapshots"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "gt",
+              "keyValue": "={{ $now.minus({ hours: 24 }).toISO() }}"
+            },
+            {
+              "keyName": "is_test",
+              "condition": "isFalse"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "1d58bd0b-4460-4ffb-b9a7-ae0c271ac2a7",
+      "name": "Load Snapshots",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        300
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "market_alerts",
+          "cachedResultName": "market_alerts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "gt",
+              "keyValue": "={{ $now.minus({ hours: 24 }).toISO() }}"
+            },
+            {
+              "keyName": "is_test",
+              "condition": "isFalse"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "ea789fc0-d174-4daf-81f6-4122e31c1495",
+      "name": "Load Alerts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Summary of the last 24 hours, live checks only.\nconst snaps = $('Load Snapshots').all().map(i => i.json).filter(r => r.market);\nconst alerts = $('Load Alerts').all().map(i => i.json).filter(r => r.market);\n\nconst median = a => {\n  if (!a.length) return null;\n  const v = [...a].sort((x, y) => x - y);\n  const k = Math.floor(v.length / 2);\n  return v.length % 2 ? v[k] : (v[k - 1] + v[k]) / 2;\n};\nconst num = x => typeof x === 'number' && isFinite(x);\nconst r2 = x => (num(x) ? Math.round(x * 100) / 100 : null);\nconst r3 = x => (num(x) ? Math.round(x * 1000) / 1000 : null);\n\nconst markets = [...new Set(snaps.map(s => s.market))].sort();\nconst perMarket = markets.map(m => {\n  const rows = snaps.filter(s => s.market === m).sort((a, b) => new Date(a.checked_at) - new Date(b.checked_at));\n  const spreads = rows.map(r => r.spread_bps).filter(num);\n  const depths = rows.map(r => Math.min(r.bid_depth_usd, r.ask_depth_usd)).filter(num);\n  const first = rows[0];\n  const last = rows[rows.length - 1];\n  return {\n    market: m,\n    checks: rows.length,\n    median_spread_bps: r3(median(spreads)),\n    max_spread_bps: r3(spreads.length ? Math.max(...spreads) : null),\n    median_depth_usd: Math.round(median(depths) || 0),\n    min_depth_usd: Math.round(depths.length ? Math.min(...depths) : 0),\n    price_change_pct: first && last && first.mid_price ? r2((last.mid_price / first.mid_price - 1) * 100) : null,\n    alerts: alerts.filter(a => a.market === m).length\n  };\n});\n\nconst count = st => alerts.filter(a => a.status === st).length;\nconst confirmed = count('confirmed');\nconst falseAlarms = count('false_alarm');\nconst byType = {};\nfor (const a of alerts) byType[a.alert_type] = (byType[a.alert_type] || 0) + 1;\n\nreturn [{\n  json: {\n    period_end: new Date().toISOString(),\n    total_checks: new Set(snaps.map(s => s.run_id)).size,\n    expected_checks: 96,\n    alerts_total: alerts.length,\n    confirmed,\n    false_alarms: falseAlarms,\n    no_response: count('no_response'),\n    pending: count('pending'),\n    precision: confirmed + falseAlarms > 0 ? r2(confirmed / (confirmed + falseAlarms)) : null,\n    alerts_by_type: byType,\n    markets: perMarket,\n    stats_json: JSON.stringify({ alerts_by_type: byType, confirmed, false_alarms: falseAlarms, markets: perMarket })\n  }\n}];\n"
+      },
+      "id": "1a91c6cb-684d-40a8-a09d-ddfea4337132",
+      "name": "Compute Daily Stats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.stats_json }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You write a short daily note for an operator who monitors spot markets on a crypto exchange.\nYou get statistics for the last 24 hours. Write 2 to 4 sentences in plain English:\nwhich pairs were calm, which had wider spreads, thinner books or more alerts, and how many alerts were confirmed or marked as false alarms.\nUse only the numbers given. Do not invent causes or news. No trading advice or price predictions. No markdown."
+            }
+          ]
+        }
+      },
+      "id": "a42aa758-4a5b-4430-a282-3ae14c2692d1",
+      "name": "Write Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1200,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 2048
+        }
+      },
+      "id": "5aa56b6b-9934-4850-aefc-e81e4c6867e2",
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Table from the numbers, one short paragraph from the model if it answered.\nconst s = $('Compute Daily Stats').first().json;\nconst summary = ($input.first().json.text || '').trim();\n\nconst pad = (x, n) => String(x).padEnd(n);\nconst lines = [];\nlines.push('<b>Daily market report</b>');\nlines.push('Live checks: ' + s.total_checks + ' of ' + s.expected_checks + ' expected');\nlines.push('Alerts: ' + s.alerts_total + ' (confirmed ' + s.confirmed + ', false alarm ' + s.false_alarms + ', no answer ' + s.no_response + ')');\nif (s.precision !== null) lines.push('Share of alerts confirmed as real: ' + Math.round(s.precision * 100) + '%');\nlines.push('');\nlines.push('<pre>' + pad('Pair', 9) + pad('Spread', 8) + pad('Max', 7) + pad('Depth min', 11) + pad('24h %', 7) + 'Alerts');\nfor (const m of s.markets) {\n  lines.push(pad(m.market.replace('_USDT', ''), 9) + pad(m.median_spread_bps ?? '-', 8) + pad(m.max_spread_bps ?? '-', 7) +\n    pad(m.min_depth_usd.toLocaleString('en-US'), 11) + pad(m.price_change_pct ?? '-', 7) + m.alerts);\n}\nlines.push('</pre>');\nlines.push('Spread in bps, depth in USDT within 10 bps of the best price.');\nif (summary) {\n  lines.push('');\n  lines.push(summary.replace(/</g, '&lt;').replace(/>/g, '&gt;'));\n}\nreturn [{ json: { text: lines.join('\\n') } }];\n"
+      },
+      "id": "91059319-a501-4a2c-8e3e-4758fec4ebc6",
+      "name": "Format Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Report Settings').first().json.telegram_chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
+      },
+      "id": "95ee965f-fb85-40ae-b59c-e0901a135c91",
+      "name": "Send Report",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day 09:00": {
+      "main": [
+        [
+          {
+            "node": "Report Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Report Now": {
+      "main": [
+        [
+          {
+            "node": "Report Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Settings": {
+      "main": [
+        [
+          {
+            "node": "Load Snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Snapshots": {
+      "main": [
+        [
+          {
+            "node": "Load Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Alerts": {
+      "main": [
+        [
+          {
+            "node": "Compute Daily Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Daily Stats": {
+      "main": [
+        [
+          {
+            "node": "Write Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Summary": {
+      "main": [
+        [
+          {
+            "node": "Format Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Report": {
+      "main": [
+        [
+          {
+            "node": "Send Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Kiev"
+  },
+  "nodeGroups": [
+    {
+      "name": "Collect last 24h",
+      "nodeNames": [
+        "Load Snapshots",
+        "Load Alerts",
+        "Compute Daily Stats"
+      ],
+      "description": "Live snapshots and alerts from the data tables, summarised per pair"
+    },
+    {
+      "name": "Write and send",
+      "nodeNames": [
+        "Write Summary",
+        "Gemini Chat Model",
+        "Format Report",
+        "Send Report"
+      ],
+      "description": "Table from the numbers plus a short note from Gemini, sent to Telegram"
+    }
+  ]
+}
